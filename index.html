@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第2回 全統高1模試 の模試？ (Ver.2)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Serif JP', serif;
+            background-color: #f3f4f6;
+            color: #333;
+        }
+        .sans { font-family: 'Noto Sans JP', sans-serif; }
+        
+        .exam-container {
+            max-width: 210mm; /* A4 size roughly */
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 20mm;
+            min-height: 297mm;
+        }
+
+        .page { display: none !important; }
+        .page.active { display: block !important; animation: fadeIn 0.3s ease-in-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .instruction {
+            background-color: #f8fafc;
+            border-left: 4px solid #475569;
+            padding: 10px;
+            margin-bottom: 16px;
+            font-weight: bold;
+            font-size: 0.95rem;
+        }
+
+        .question-text {
+            line-height: 1.8;
+            font-size: 1.05rem;
+            text-align: justify;
+        }
+
+        input[type="text"] {
+            border: 1px solid #cbd5e1;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: 'Noto Sans JP', sans-serif;
+            outline: none;
+        }
+        input[type="text"]:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+        
+        label { cursor: pointer; display: inline-flex; align-items: center; }
+        input[type="radio"] { margin-right: 6px; cursor: pointer; }
+
+        /* Print Mode (Screen Preview) */
+        body.print-mode { background: white; }
+        body.print-mode .no-print { display: none !important; }
+        body.print-mode .exam-container {
+            box-shadow: none; margin: 0; padding: 10mm;
+            max-width: none; width: 100%;
+        }
+        body.print-mode .page:not(#page-0):not(#page-7) {
+            column-count: 2; column-gap: 20mm; column-rule: 1px solid #ccc;
+        }
+        body.print-mode .page:not(#page-0):not(#page-7) h2,
+        body.print-mode .page:not(#page-0):not(#page-7) .lead-text {
+            column-span: all;
+            -webkit-column-span: all;
+        }
+        body.print-mode .page { display: block !important; margin-bottom: 20mm; break-after: page; page-break-after: always; }
+        body.print-mode .page#page-7 { display: none !important; }
+        body.print-mode .prevent-break { break-inside: avoid; page-break-inside: avoid; }
+
+        @media print {
+            body { background: white; margin: 0; padding: 0; }
+            .no-print { display: none !important; }
+            .hide-on-real-print { display: none !important; }
+            
+            .exam-container {
+                box-shadow: none; margin: 0; padding: 10mm; max-width: none; width: 100%;
+            }
+            .page:not(#page-0):not(#page-7) {
+                column-count: 2; column-gap: 20mm; column-rule: 1px solid #ccc;
+            }
+            .page:not(#page-0):not(#page-7) h2,
+            .page:not(#page-0):not(#page-7) .lead-text {
+                column-span: all;
+                -webkit-column-span: all;
+            }
+            .page { display: block !important; page-break-after: always; break-after: page; }
+            .page#page-7 { display: none !important; }
+            .prevent-break { break-inside: avoid; page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+    <script>
+        let currentPage = 0;
+        const totalPages = 7;
+        const playCounts = {};
+        const MAX_PLAYS = 2;
+
+        function showNotification(message) {
+            const existing = document.getElementById('custom-notification');
+            if (existing) existing.remove();
+            
+            const note = document.createElement('div');
+            note.id = 'custom-notification';
+            note.className = 'fixed bottom-5 right-5 bg-gray-900 text-white px-6 py-3 rounded-lg shadow-2xl z-[10000] flex items-center space-x-3 transition transform duration-300';
+            note.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="text-gray-400 hover:text-white font-bold ml-2">✕</button>`;
+            document.body.appendChild(note);
+            setTimeout(() => { if (note.parentNode) note.remove(); }, 4000);
+        }
+
+        function showPage(pageNumber) {
+            document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+            document.getElementById(`page-${pageNumber}`).classList.add('active');
+            currentPage = pageNumber;
+            window.scrollTo(0, 0);
+            updateNav();
+        }
+
+        function updateNav() {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const page = parseInt(btn.dataset.page);
+                if (page === currentPage) {
+                    btn.classList.add('bg-gray-800', 'text-white');
+                    btn.classList.remove('bg-gray-200', 'text-gray-700');
+                } else {
+                    btn.classList.remove('bg-gray-800', 'text-white');
+                    btn.classList.add('bg-gray-200', 'text-gray-700');
+                }
+            });
+        }
+
+        function gradeExam() {
+            let score = 0;
+            const answers = {
+                "1A-1a": ["open"], "1A-1b": ["up"], "1A-2a": ["turn"], "1A-2b": ["in"],
+                "1B-1": "b", "1B-2": "c", "1B-3": "a",
+                "1C-1": "d", "1C-2": "b",
+                "2A-1": "b", "2A-2": "a", "2A-3": "e", "2A-4": "d", "2A-5": "c",
+                "2B-1": "e", "2B-2": "c", "2B-3": "b", "2B-4": "a", "2B-5": "f",
+                "3A-1": "b", "3A-2": "c", "3A-3": "d", "3A-4": "a", "3A-5": "c", "3A-6": "d", "3A-7": "a",
+                "3B-1_err": "a", "3B-1_cor": ["bored"],
+                "3B-2_err": "b", "3B-2_cor": ["not to"],
+                "3B-3_err": "c", "3B-3_cor": ["was"],
+                "5-1": "b", "5-2": "a", "5-3": "b", "5-4": "c",
+                "6A-1": "c", "6A-2": "b", "6A-3": "d",
+                "6B-1": "b", "6B-2": "e"
+            };
+
+            const pointMap = {
+                "1A": 2, "1B": 4, "1C": 4,
+                "2A": 2, "2B": 2,
+                "3A": 3, "3B": 3,
+                "5-1": 5, "5-2": 5, "5-3": 6, "5-4": 6,
+                "6A": 5, "6B": 5
+            };
+
+            let feedbackHTML = '<ul class="list-disc pl-5 space-y-2">';
+
+            document.querySelectorAll('input[type="radio"]:checked').forEach(radio => {
+                const qId = radio.name;
+                const userAns = radio.value;
+                if (answers[qId] === userAns) {
+                    const prefix = qId.split('-')[0] + (qId.split('-')[1] && qId.split('-')[1].match(/^[A-Z]/) ? qId.split('-')[1][0] : '');
+                    let pts = pointMap[prefix] || pointMap[qId] || 0;
+                    score += pts;
+                } else {
+                    feedbackHTML += `<li><span class="font-bold text-red-600">✗ ${qId}:</span> 誤りです。</li>`;
+                }
+            });
+
+            document.querySelectorAll('input[type="text"]').forEach(input => {
+                const qId = input.name;
+                if (answers[qId]) {
+                    const userAns = input.value.trim().toLowerCase();
+                    const correctList = Array.isArray(answers[qId]) ? answers[qId] : [answers[qId].toLowerCase()];
+                    if (correctList.includes(userAns)) {
+                        const prefix = qId.split('-')[0] + (qId.split('-')[1] && qId.split('-')[1].match(/^[A-Z]/) ? qId.split('-')[1][0] : '');
+                        let pts = pointMap[prefix] || pointMap[qId] || 2;
+                        score += pts;
+                    } else {
+                        feedbackHTML += `<li><span class="font-bold text-red-600">✗ ${qId}:</span> 誤りです。(あなたの解答: ${input.value})</li>`;
+                    }
+                }
+            });
+
+            feedbackHTML += '</ul>';
+            if(feedbackHTML === '<ul class="list-disc pl-5 space-y-2"></ul>') {
+                feedbackHTML = '<p class="text-green-600 font-bold">自動採点対象の問題は全問正解です！素晴らしい！</p>';
+            }
+
+            document.getElementById('score-display').innerText = score;
+            document.getElementById('feedback-content').innerHTML = feedbackHTML;
+            showPage(7);
+        }
+
+        function printExam() {
+            document.body.classList.add('print-mode');
+            const msg = document.createElement('div');
+            msg.id = 'print-msg';
+            msg.className = 'hide-on-real-print fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white p-8 rounded-xl shadow-2xl border-4 border-gray-800 z-[9999] text-center flex flex-col items-center';
+            msg.innerHTML = `
+                <h3 class="text-2xl font-bold mb-4 text-gray-800">印刷プレビューモード</h3>
+                <p class="mb-6 text-gray-600 text-lg">お使いのブラウザの機能（Ctrl+P / Cmd+P）<br>を使用して印刷してください。</p>
+                <button onclick="cancelPrint()" class="bg-blue-600 text-white px-8 py-3 rounded-full shadow hover:bg-blue-700 transition font-bold text-lg">元の画面に戻る</button>
+            `;
+            document.body.appendChild(msg);
+            setTimeout(() => { try { window.print(); } catch(e) { } }, 300);
+        }
+
+        function cancelPrint() {
+            document.body.classList.remove('print-mode');
+            const msg = document.getElementById('print-msg');
+            if (msg) msg.remove();
+        }
+
+        function playAudioWithLimit(buttonId, text) {
+            if (!playCounts[buttonId]) {
+                playCounts[buttonId] = 0;
+            }
+
+            if (playCounts[buttonId] >= MAX_PLAYS) {
+                showNotification('この問題の再生回数（2回）の上限に達しました。');
+                return;
+            }
+
+            playCounts[buttonId]++;
+            const remainingPlays = MAX_PLAYS - playCounts[buttonId];
+            
+            if (!('speechSynthesis' in window)) {
+                showNotification('お使いのブラウザは音声読み上げに対応していません。');
+                return;
+            }
+            
+            window.speechSynthesis.cancel();
+
+            const btn = document.getElementById(buttonId);
+            btn.disabled = true;
+            btn.innerHTML = `<svg class="w-4 h-4 mr-1 animate-pulse" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生中...`;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            const voices = window.speechSynthesis.getVoices();
+            let englishVoice = voices.find(v => v.name.includes('Google US English')) 
+                            || voices.find(v => v.lang === 'en-US' && v.name.includes('English'))
+                            || voices.find(v => v.lang.startsWith('en'));
+            if (englishVoice) {
+                utterance.voice = englishVoice;
+            }
+            utterance.lang = 'en-US';
+            utterance.rate = 0.85;
+
+            utterance.onend = function() {
+                if (playCounts[buttonId] < MAX_PLAYS) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                     btn.classList.add('opacity-50', 'cursor-not-allowed', 'bg-gray-300', 'text-gray-500');
+                     btn.classList.remove('bg-indigo-100', 'text-indigo-700', 'hover:bg-indigo-200');
+                }
+                btn.innerHTML = `<svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生 (残り${remainingPlays}回)`;
+            };
+            utterance.onerror = function() {
+                 if (playCounts[buttonId] < MAX_PLAYS) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+                btn.innerHTML = `<svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生 (残り${remainingPlays}回)`;
+            };
+            
+            window.speechSynthesis.speak(utterance);
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = function() {
+                window.speechSynthesis.getVoices();
+            };
+        }
+    </script>
+
+    <div class="no-print fixed top-0 w-full bg-white shadow-md z-50 py-3 px-6 flex justify-end items-center">
+        <div class="flex space-x-2 mr-auto">
+            <button class="nav-btn px-3 py-1 rounded-md bg-gray-800 text-white font-bold" data-page="0" onclick="showPage(0)">表紙</button>
+            <button class="nav-btn px-3 py-1 rounded-md bg-gray-200 text-gray-700" data-page="1" onclick="showPage(1)">1</button>
+            <button class="nav-btn px-3 py-1 rounded-md bg-gray-200 text-gray-700" data-page="2" onclick="showPage(2)">2</button>
+            <button class="nav-btn px-3 py-1 rounded-md bg-gray-200 text-gray-700" data-page="3" onclick="showPage(3)">3</button>
+            <button class="nav-btn px-3 py-1 rounded-md bg-gray-200 text-gray-700" data-page="4" onclick="showPage(4)">4</button>
+            <button class="nav-btn px-3 py-1 rounded-md bg-gray-200 text-gray-700" data-page="5" onclick="showPage(5)">5</button>
+            <button class="nav-btn px-3 py-1 rounded-md bg-gray-200 text-gray-700" data-page="6" onclick="showPage(6)">6</button>
+        </div>
+        <div>
+            <button onclick="gradeExam()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-md font-bold transition">採点する</button>
+            <button onclick="printExam()" class="ml-2 border border-gray-400 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-100 transition">印刷</button>
+        </div>
+    </div>
+    <div class="pt-20 no-print"></div>
+
+    <div id="page-0" class="page active exam-container">
+        <div class="flex flex-col items-center justify-center text-center">
+            <div class="border-4 border-double border-gray-800 p-12 mt-10 w-4/5">
+                <h1 class="text-4xl font-bold mb-10">第2回 全統高1模試 の模試？ (Ver.2)</h1>
+                <div class="text-7xl font-bold mb-12 tracking-[1em] ml-[0.5em]">英語</div>
+                <p class="text-2xl">(90分)</p>
+            </div>
+            
+            <div class="mt-16 w-4/5 text-left border border-gray-800 p-8 text-lg">
+                <p class="font-bold underline mb-4">注意事項</p>
+                <ol class="list-decimal pl-6 space-y-3">
+                    <li>この「問題」冊子は、全6ページ(画面表示)である。</li>
+                    <li>バージョン2は、新たなテーマを採用した新作問題である。</li>
+                    <li>リスニングは、各問題の「▶ 再生」ボタンを押して音声を確認すること（各問2回まで再生可能）。</li>
+                    <li>解答はすべて画面上の入力フォームに入力するか、印刷して筆記すること。</li>
+                    <li>「印刷」ボタンを押すとプレビューが表示されるので、A3用紙等に出力すること。</li>
+                </ol>
+            </div>
+            <button onclick="showPage(1)" class="no-print mt-12 bg-blue-600 text-white px-10 py-4 rounded-full text-xl font-bold hover:bg-blue-700 shadow-lg transition">試験開始</button>
+        </div>
+    </div>
+
+    <div id="page-1" class="page exam-container">
+        <h2 class="text-2xl font-bold border-b-2 border-gray-800 pb-2 mb-6 flex justify-between">
+            <span>1 放送を聞いて次の設問A, B, Cに答えよ。</span>
+            <span>(配点 30点)</span>
+        </h2>
+        
+        <div class="prevent-break mb-10">
+            <p class="instruction">A. 放送を聞き、空所に適する1語を書きなさい。(各2点)</p>
+            <div class="pl-4 space-y-6">
+                <div>
+                    <button id="btn-1a-1" onclick="playAudioWithLimit('btn-1a-1', 'Number 1. The new public library will open up next month in our town.')" class="no-print bg-indigo-100 text-indigo-700 px-3 py-1 rounded text-sm font-bold mb-2 hover:bg-indigo-200 transition flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生 (残り2回)
+                    </button>
+                    <p class="text-lg">(1) The new public library will ( <input type="text" name="1A-1a" class="w-24 text-center"> ) ( <input type="text" name="1A-1b" class="w-24 text-center"> ) next month in our town.</p>
+                </div>
+                <div>
+                    <button id="btn-1a-2" onclick="playAudioWithLimit('btn-1a-2', 'Number 2. Please remember to turn in your homework by Friday morning.')" class="no-print bg-indigo-100 text-indigo-700 px-3 py-1 rounded text-sm font-bold mb-2 hover:bg-indigo-200 transition flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生 (残り2回)
+                    </button>
+                    <p class="text-lg">(2) Please remember to ( <input type="text" name="1A-2a" class="w-24 text-center"> ) ( <input type="text" name="1A-2b" class="w-24 text-center"> ) your homework by Friday morning.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="prevent-break mb-10">
+            <p class="instruction">B. 短い対話を聞き、質問の答えとして最も適当なものを選べ。(各4点)</p>
+            <div class="pl-4 space-y-6">
+                <div>
+                    <button id="btn-1b-1" onclick="playAudioWithLimit('btn-1b-1', 'Number 1. Listen to the conversation. Man: Excuse me, I am looking for a book on space. Can I borrow it? Woman: Yes, you can. They are on the second floor. Question. Where is the conversation taking place?')" class="no-print bg-indigo-100 text-indigo-700 px-3 py-1 rounded text-sm font-bold mb-2 hover:bg-indigo-200 transition flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生 (残り2回)
+                    </button>
+                    <p class="font-bold mb-2">(1) Where is the conversation taking place?</p>
+                    <div class="grid grid-cols-2 gap-3 pl-4">
+                        <label><input type="radio" name="1B-1" value="a"> ア. At a bookstore.</label>
+                        <label><input type="radio" name="1B-1" value="b"> イ. In a library.</label>
+                        <label><input type="radio" name="1B-1" value="c"> ウ. In a hospital.</label>
+                        <label><input type="radio" name="1B-1" value="d"> エ. At a bank.</label>
+                    </div>
+                </div>
+                <div>
+                    <button id="btn-1b-2" onclick="playAudioWithLimit('btn-1b-2', 'Number 2. Listen to the conversation. Woman: Have you finished your science report yet? Man: Not yet. I am going to write it this weekend. Woman: You should hurry. It is due next Monday. Question. When does the man have to submit his report?')" class="no-print bg-indigo-100 text-indigo-700 px-3 py-1 rounded text-sm font-bold mb-2 hover:bg-indigo-200 transition flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生 (残り2回)
+                    </button>
+                    <p class="font-bold mb-2">(2) When does the man have to submit his report?</p>
+                    <div class="grid grid-cols-2 gap-3 pl-4">
+                        <label><input type="radio" name="1B-2" value="a"> ア. This weekend.</label>
+                        <label><input type="radio" name="1B-2" value="b"> イ. Next Friday.</label>
+                        <label><input type="radio" name="1B-2" value="c"> ウ. Next Monday.</label>
+                        <label><input type="radio" name="1B-2" value="d"> エ. Today.</label>
+                    </div>
+                </div>
+                <div>
+                    <button id="btn-1b-3" onclick="playAudioWithLimit('btn-1b-3', 'Number 3. Listen to the conversation. Woman: Are you ready to order, sir? Man: Yes, I would like the steak and a glass of water, please. Question. What is the man doing?')" class="no-print bg-indigo-100 text-indigo-700 px-3 py-1 rounded text-sm font-bold mb-2 hover:bg-indigo-200 transition flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>再生 (残り2回)
+                    </button>
+                    <p class="font-bold mb-2">(3) What is the man doing?</p>
+                    <div class="grid grid-cols-2 gap-3 pl-4">
+                        <label><input type="radio" name="1B-3" value="a"> ア. Ordering food at a restaurant.</label>
+                        <label><input type="radio" name="1B-3" value="b"> イ. Cooking a steak at home.</label>
+                        <label><input type="radio" name="1B-3" value="c"> ウ. Buying water at a supermarket.</label>
+                        <label><input type="radio" name="1B-3" value="d"> エ. Taking an order from a customer.</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="prevent-break">
+            <p class="instruction">C. 長めの英文を聞き、質問の答えとして最も適当なものを選べ。(各4点)</p>
+            <div class="pl-4 space-y-6">
+                <button id="btn-1c" onclick="playAudioWithLimit('btn-1c', 'Listen to the announcement. Attention, all students. The school festival is coming up next month. This year, we are planning to have a special guest speaker. We will invite a famous astronaut to give a talk about his experiences in space. The speech will be held in the main hall on the first day of the festival. Don\'t miss this great opportunity. Question 1. Who is going to speak at the school festival? Question 2. Where will the speech be held?')" class="no-print bg-indigo-100 text-indigo-700 px-4 py-2 rounded-md text-sm font-bold mb-4 hover:bg-indigo-200 transition w-full shadow-sm flex items-center justify-center">
+                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" fill-rule="evenodd"></path></svg>放送を再生する (残り2回)
+                </button>
+                <div>
+                    <p class="font-bold mb-2">(1) Who is going to speak at the school festival?</p>
+                    <div class="flex flex-col space-y-2 pl-4">
+                        <label><input type="radio" name="1C-1" value="a"> ア. A famous singer.</label>
+                        <label><input type="radio" name="1C-1" value="b"> イ. A popular writer.</label>
+                        <label><input type="radio" name="1C-1" value="c"> ウ. A professional athlete.</label>
+                        <label><input type="radio" name="1C-1" value="d"> エ. A famous astronaut.</label>
+                    </div>
+                </div>
+                <div>
+                    <p class="font-bold mb-2">(2) Where will the speech be held?</p>
+                    <div class="flex flex-col space-y-2 pl-4">
+                        <label><input type="radio" name="1C-2" value="a"> ア. In the school yard.</label>
+                        <label><input type="radio" name="1C-2" value="b"> イ. In the main hall.</label>
+                        <label><input type="radio" name="1C-2" value="c"> ウ. In the gymnasium.</label>
+                        <label><input type="radio" name="1C-2" value="d"> エ. In the library.</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="no-print mt-10 text-right">
+            <button onclick="showPage(2)" class="bg-gray-800 text-white px-6 py-2 rounded shadow hover:bg-gray-700 transition">次へ ❯</button>
+        </div>
+    </div>
+
+    <div id="page-2" class="page exam-container">
+        <h2 class="text-2xl font-bold border-b-2 border-gray-800 pb-2 mb-6 flex justify-between">
+            <span>2 語彙問題</span>
+            <span>(配点 20点)</span>
+        </h2>
+        
+        <div class="prevent-break mb-10">
+            <p class="instruction">A. 次の(1)～(5)の英文の空所に入れるのに最も適当な語を、ア～オから選べ。(各2点)</p>
+            <div class="pl-4 space-y-4">
+                <p>(1) A ( &nbsp;&nbsp; ) is a large area of land covered with trees and plants.</p>
+                <p>(2) ( &nbsp;&nbsp; ) is a natural science that studies life and living organisms.</p>
+                <p>(3) A ( &nbsp;&nbsp; ) is a piece of glass that reflects images.</p>
+                <p>(4) ( &nbsp;&nbsp; ) is the feeling of being grateful or wanting to express thanks.</p>
+                <p>(5) ( &nbsp;&nbsp; ) is a hard, transparent material commonly used for making windows.</p>
+                
+                <div class="border border-gray-400 p-4 mt-4 grid grid-cols-3 gap-2 bg-gray-50">
+                    <label><input type="radio" name="2A-2" value="a"> ア. Biology</label>
+                    <label><input type="radio" name="2A-1" value="b"> イ. forest</label>
+                    <label><input type="radio" name="2A-5" value="c"> ウ. Glass</label>
+                    <label><input type="radio" name="2A-4" value="d"> エ. Gratitude</label>
+                    <label><input type="radio" name="2A-3" value="e"> オ. mirror</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="prevent-break mb-10">
+            <p class="instruction">B. 次の(1)～(5)の下線部の語句を言い換えるのに最も適当なものを、ア～カから選べ。(各2点)</p>
+            <div class="pl-4 space-y-4">
+                <p>(1) I will <u>participate in</u> the speech contest next week. <input type="text" name="2B-1" class="w-12 text-center ml-2" placeholder="記号"></p>
+                <p>(2) You should <u>continue</u> reading the book until the end. <input type="text" name="2B-2" class="w-12 text-center ml-2" placeholder="記号"></p>
+                <p>(3) He could not <u>comprehend</u> the new rules of the game. <input type="text" name="2B-3" class="w-12 text-center ml-2" placeholder="記号"></p>
+                <p>(4) We had to <u>cancel</u> the outdoor event because of the heavy rain. <input type="text" name="2B-4" class="w-12 text-center ml-2" placeholder="記号"></p>
+                <p>(5) She decided to <u>reject</u> his offer politely. <input type="text" name="2B-5" class="w-12 text-center ml-2" placeholder="記号"></p>
+                
+                <div class="border border-gray-400 p-4 mt-4 grid grid-cols-3 gap-2 bg-gray-50">
+                    <span>ア. call off</span>
+                    <span>イ. figure out</span>
+                    <span>ウ. go on</span>
+                    <span>エ. look after</span>
+                    <span>オ. take part in</span>
+                    <span>カ. turn down</span>
+                </div>
+            </div>
+        </div>
+        <div class="no-print mt-10 flex justify-between">
+            <button onclick="showPage(1)" class="bg-gray-400 text-white px-6 py-2 rounded shadow hover:bg-gray-500 transition">❮ 前へ</button>
+            <button onclick="showPage(3)" class="bg-gray-800 text-white px-6 py-2 rounded shadow hover:bg-gray-700 transition">次へ ❯</button>
+        </div>
+    </div>
+
+    <div id="page-3" class="page exam-container">
+        <h2 class="text-2xl font-bold border-b-2 border-gray-800 pb-2 mb-6 flex justify-between">
+            <span>3 文法問題</span>
+            <span>(配点 30点)</span>
+        </h2>
+        
+        <div class="prevent-break mb-10">
+            <p class="instruction">A. 空所に入れるのに最も適当な語(句)を選べ。(各3点)</p>
+            <div class="pl-4 space-y-6">
+                <div>
+                    <p>(1) Julia is looking forward to ( &nbsp;&nbsp;&nbsp;&nbsp; ) her grandparents this weekend.</p>
+                    <div class="flex space-x-6 mt-1 ml-4">
+                        <label><input type="radio" name="3A-1" value="a"> ア. see</label>
+                        <label><input type="radio" name="3A-1" value="b"> イ. seeing</label>
+                        <label><input type="radio" name="3A-1" value="c"> ウ. be seen</label>
+                        <label><input type="radio" name="3A-1" value="d"> エ. saw</label>
+                    </div>
+                </div>
+                <div>
+                    <p>(2) The room ( &nbsp;&nbsp;&nbsp;&nbsp; ) clean by the students every day.</p>
+                    <div class="flex space-x-6 mt-1 ml-4">
+                        <label><input type="radio" name="3A-2" value="a"> ア. kept</label>
+                        <label><input type="radio" name="3A-2" value="b"> イ. is keeping</label>
+                        <label><input type="radio" name="3A-2" value="c"> ウ. was kept</label>
+                        <label><input type="radio" name="3A-2" value="d"> エ. was keeping</label>
+                    </div>
+                </div>
+                <div>
+                    <p>(3) If it ( &nbsp;&nbsp;&nbsp;&nbsp; ) tomorrow, we will stay home and watch a movie.</p>
+                    <div class="flex space-x-6 mt-1 ml-4">
+                        <label><input type="radio" name="3A-3" value="a"> ア. rain</label>
+                        <label><input type="radio" name="3A-3" value="b"> イ. rained</label>
+                        <label><input type="radio" name="3A-3" value="c"> ウ. will rain</label>
+                        <label><input type="radio" name="3A-3" value="d"> エ. rains</label>
+                    </div>
+                </div>
+                <div>
+                    <p>(4) This is the house ( &nbsp;&nbsp;&nbsp;&nbsp; ) the famous novelist was born.</p>
+                    <div class="flex space-x-6 mt-1 ml-4">
+                        <label><input type="radio" name="3A-4" value="a"> ア. where</label>
+                        <label><input type="radio" name="3A-4" value="b"> イ. which</label>
+                        <label><input type="radio" name="3A-4" value="c"> ウ. that</label>
+                        <label><input type="radio" name="3A-4" value="d"> エ. when</label>
+                    </div>
+                </div>
+                <div>
+                    <p>(5) He spoke slowly so that everyone in the room ( &nbsp;&nbsp;&nbsp;&nbsp; ) understand him.</p>
+                    <div class="flex space-x-6 mt-1 ml-4">
+                        <label><input type="radio" name="3A-5" value="a"> ア. need</label>
+                        <label><input type="radio" name="3A-5" value="b"> イ. must</label>
+                        <label><input type="radio" name="3A-5" value="c"> ウ. could</label>
+                        <label><input type="radio" name="3A-5" value="d"> エ. shall</label>
+                    </div>
+                </div>
+                <div>
+                    <p>(6) I had my bicycle ( &nbsp;&nbsp;&nbsp;&nbsp; ) by my father yesterday.</p>
+                    <div class="flex space-x-6 mt-1 ml-4">
+                        <label><input type="radio" name="3A-6" value="a"> ア. repair</label>
+                        <label><input type="radio" name="3A-6" value="b"> イ. to repair</label>
+                        <label><input type="radio" name="3A-6" value="c"> ウ. repairing</label>
+                        <label><input type="radio" name="3A-6" value="d"> エ. repaired</label>
+                    </div>
+                </div>
+                <div>
+                    <p>(7) ( &nbsp;&nbsp;&nbsp;&nbsp; ) from the sky, the beautiful island looks like a star.</p>
+                    <div class="flex space-x-6 mt-1 ml-4">
+                        <label><input type="radio" name="3A-7" value="a"> ア. Seen</label>
+                        <label><input type="radio" name="3A-7" value="b"> イ. Seeing</label>
+                        <label><input type="radio" name="3A-7" value="c"> ウ. To see</label>
+                        <label><input type="radio" name="3A-7" value="d"> エ. See</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="prevent-break mb-10">
+            <p class="instruction">B. 下線部ア～エの中で誤りのあるものを選び、正しく直せ。(各3点)</p>
+            <div class="pl-4 space-y-6">
+                <p>(1) She was very <u>boring</u>(ア) <u>with</u>(イ) the movie she saw <u>yesterday</u>(ウ).</p>
+                <div class="ml-4">誤り: <input type="text" name="3B-1_err" class="w-12 text-center" placeholder="記号"> 正答: <input type="text" name="3B-1_cor" class="w-32 text-center" placeholder="正しい語句"></div>
+                
+                <p>(2) He told <u>me</u>(ア) <u>to not</u>(イ) open the door <u>while</u>(ウ) he was out.</p>
+                <div class="ml-4">誤り: <input type="text" name="3B-2_err" class="w-12 text-center" placeholder="記号"> 正答: <input type="text" name="3B-2_cor" class="w-32 text-center" placeholder="正しい語句"></div>
+                
+                <p>(3) The boy <u>who</u>(ア) I <u>thought</u>(イ) was his brother <u>were</u>(ウ) actually his cousin.</p>
+                <div class="ml-4">誤り: <input type="text" name="3B-3_err" class="w-12 text-center" placeholder="記号"> 正答: <input type="text" name="3B-3_cor" class="w-32 text-center" placeholder="正しい語句"></div>
+            </div>
+        </div>
+        <div class="no-print mt-10 flex justify-between">
+            <button onclick="showPage(2)" class="bg-gray-400 text-white px-6 py-2 rounded shadow hover:bg-gray-500 transition">❮ 前へ</button>
+            <button onclick="showPage(4)" class="bg-gray-800 text-white px-6 py-2 rounded shadow hover:bg-gray-700 transition">次へ ❯</button>
+        </div>
+    </div>
+
+    <div id="page-4" class="page exam-container">
+        <h2 class="text-2xl font-bold border-b-2 border-gray-800 pb-2 mb-6 flex justify-between">
+            <span>4 英作文・表現問題</span>
+            <span>(配点 30点)</span>
+        </h2>
+
+        <div class="prevent-break mb-8">
+            <p class="instruction">A. 日本文の意味になるように、[　]内の語句を並べ替えよ。(各3点)</p>
+            <div class="pl-4 space-y-4">
+                <div>
+                    <p>(1) 私はこの本を読むのは簡単だとわかった。</p>
+                    <p>I [ easy / found / it / read / to ] this book.</p>
+                    <input type="text" class="w-full mt-1 border-b border-gray-400 outline-none" placeholder="記述解答（自己採点用）">
+                </div>
+                <div>
+                    <p>(2) 新しい橋がその川に建設中だ。</p>
+                    <p>A new bridge [ being / built / is / over ] the river.</p>
+                    <input type="text" class="w-full mt-1 border-b border-gray-400 outline-none" placeholder="記述解答（自己採点用）">
+                </div>
+                <div>
+                    <p>(3) 私の前に走っている少年は私の弟です。</p>
+                    <p>The boy [ front / in / running / of ] me is my brother.</p>
+                    <input type="text" class="w-full mt-1 border-b border-gray-400 outline-none" placeholder="記述解答（自己採点用）">
+                </div>
+                <div>
+                    <p>(4) 駅に着くのにどのくらい時間がかかりますか。</p>
+                    <p>[ does / how / it / long / take ] to get to the station?</p>
+                    <input type="text" class="w-full mt-1 border-b border-gray-400 outline-none" placeholder="記述解答（自己採点用）">
+                </div>
+                <div>
+                    <p>(5) この機械の使い方を私に教えてください。</p>
+                    <p>Please [ how / me / tell / to / use ] this machine.</p>
+                    <input type="text" class="w-full mt-1 border-b border-gray-400 outline-none" placeholder="記述解答（自己採点用）">
+                </div>
+            </div>
+        </div>
+
+        <div class="prevent-break mb-8">
+            <p class="instruction">B. 条件英作文 (7点)</p>
+            <div class="pl-4">
+                <p>次の日本文を、( )内の指示に従って英訳せよ。</p>
+                <p class="font-bold mt-2 mb-2">彼がその試験に合格したと聞いて、私は驚いた。(I was を用いて)</p>
+                <textarea class="w-full h-16 border border-gray-300 p-2 rounded" placeholder="記述解答（自己採点用）"></textarea>
+            </div>
+        </div>
+
+        <div class="prevent-break mb-8">
+            <p class="instruction">C. 会話・図表問題 (8点)</p>
+            <div class="pl-4">
+                <p class="mb-4">あなたはエイミーに美術館への道を尋ねられました。以下の地図を参考に、会話の空所を埋めるのに適当な英文を書きなさい。</p>
+                
+                <div class="w-full max-w-md mx-auto mb-6">
+                    <svg viewBox="0 0 400 200" class="w-full h-auto border border-gray-300 bg-white shadow-sm">
+                        <rect width="400" height="200" fill="#e2e8f0"/>
+                        <path d="M 0 100 L 400 100" stroke="#cbd5e1" stroke-width="30"/>
+                        <path d="M 120 0 L 120 200" stroke="#cbd5e1" stroke-width="30"/>
+                        <path d="M 280 0 L 280 200" stroke="#cbd5e1" stroke-width="30"/>
+                        
+                        <circle cx="120" cy="100" r="8" fill="#3b82f6"/>
+                        <text x="120" y="75" text-anchor="middle" class="text-xs font-bold text-blue-600 bg-white px-1">You are here</text>
+
+                        <rect x="150" y="20" width="100" height="50" fill="#94a3b8" rx="4"/>
+                        <text x="200" y="50" text-anchor="middle" class="text-sm font-bold text-white">Bank</text>
+
+                        <rect x="300" y="20" width="80" height="50" fill="#f87171" rx="4"/>
+                        <text x="340" y="50" text-anchor="middle" class="text-sm font-bold text-white">Post Office</text>
+                        
+                        <rect x="300" y="130" width="80" height="50" fill="#4ade80" rx="4"/>
+                        <text x="340" y="160" text-anchor="middle" class="text-sm font-bold text-white">Museum</text>
+                    </svg>
+                </div>
+
+                <div class="bg-gray-100 p-4 rounded border border-gray-300">
+                    <p><strong>Amy:</strong> Excuse me, could you tell me the way to the City Museum?</p>
+                    <p><strong>Brian:</strong> Sure. Go straight down this street, and turn left at the second corner.</p>
+                    <p><strong>Amy:</strong> Turn left at the second corner?</p>
+                    <p><strong>Brian:</strong> Yes. _________________________________________________________________.</p>
+                </div>
+                <textarea class="w-full h-16 mt-2 border border-gray-300 p-2 rounded" placeholder="解答を記述してください"></textarea>
+                <p class="text-sm text-gray-500 mt-1">※ヒント: 「郵便局の隣にあります」という内容を含める。</p>
+            </div>
+        </div>
+        <div class="no-print mt-10 flex justify-between">
+            <button onclick="showPage(3)" class="bg-gray-400 text-white px-6 py-2 rounded shadow hover:bg-gray-500 transition">❮ 前へ</button>
+            <button onclick="showPage(5)" class="bg-gray-800 text-white px-6 py-2 rounded shadow hover:bg-gray-700 transition">次へ ❯</button>
+        </div>
+    </div>
+
+    <div id="page-5" class="page exam-container">
+        <h2 class="text-2xl font-bold border-b-2 border-gray-800 pb-2 mb-6 flex justify-between">
+            <span>5 読解問題</span>
+            <span>(配点 50点)</span>
+        </h2>
+
+        <p class="mb-4 text-sm italic lead-text">次の英文を読み、後の設問に答えよ。(図は英文の内容を補足するものである)</p>
+            
+        <div class="question-text bg-white p-6 border border-gray-300 shadow-sm mb-6 serif">
+            <p class="mb-4">
+                <span class="ml-4">When we walk through a forest, we only see the trees above the ground. However, under the soil, an amazing system connects the trees. Scientists call it the "Wood Wide Web." This network is made of tiny fungi called mycorrhiza. ( &nbsp;1&nbsp; ) connect the roots of different trees together.</span>
+            </p>
+                <p class="mb-4">
+                    <span class="ml-4">Through this network, trees can share resources. For example, if an older, taller tree gets a lot of sunlight, it can send extra sugar to younger, smaller trees growing in the shade. <u>They share water and nutrients with other trees.</u></span>
+                </p>
+                <p class="mb-4">
+                    <span class="ml-4">This network is not only for sharing food. It is also used for communication. When a tree is attacked by insects, it releases chemical signals into the network. ( &nbsp;2&nbsp; ) Thus, the network acts like an alarm system for the forest.</span>
+                </p>
+                <p>
+                    <span class="ml-4">Recent studies have shown the importance of "Mother Trees." These are the largest and oldest trees in the forest. They act as hubs in the network, connecting to many younger trees around them. If a Mother Tree is cut down, the survival rate of the younger trees decreases significantly. <u>This discovery</u> has changed the way we think about forest conservation.</span>
+                </p>
+            </div>
+
+            <div class="w-full max-w-lg mx-auto mb-8 border border-gray-300 p-4 bg-white shadow-sm prevent-break">
+                <h3 class="text-center font-bold text-sm mb-4">The Underground Network</h3>
+                <svg viewBox="0 0 400 220" class="w-full h-auto">
+                    <rect x="0" y="150" width="400" height="70" fill="#d4d4d8"/>
+                    <line x1="0" y1="150" x2="400" y2="150" stroke="#52525b" stroke-width="2"/>
+                    
+                    <rect x="80" y="50" width="40" height="100" fill="#78350f"/>
+                    <path d="M 40 50 Q 100 -20 160 50 Z" fill="#22c55e"/>
+                    <text x="100" y="30" text-anchor="middle" class="text-xs font-bold text-gray-800 bg-white/70 px-1">Mother Tree</text>
+                    
+                    <rect x="250" y="90" width="20" height="60" fill="#78350f"/>
+                    <path d="M 230 90 Q 260 40 290 90 Z" fill="#4ade80"/>
+                    <text x="260" y="80" text-anchor="middle" class="text-xs font-bold text-gray-800">Young Tree</text>
+
+                    <path d="M 100 150 Q 120 180 180 170 T 260 150" fill="none" stroke="#eab308" stroke-width="3" stroke-dasharray="4,4"/>
+                    <path d="M 90 150 Q 70 190 150 200 T 250 150" fill="none" stroke="#eab308" stroke-width="2" stroke-dasharray="3,3"/>
+                    <text x="180" y="195" text-anchor="middle" class="text-xs font-bold text-yellow-700">Fungi (Mycorrhiza)</text>
+
+                    <path d="M 120 160 L 230 155" fill="none" stroke="#ef4444" stroke-width="2"/>
+                    <polygon points="230,155 220,150 220,160" fill="#ef4444"/>
+                    <text x="175" y="150" text-anchor="middle" class="text-[10px] text-red-600">Nutrients / Signals</text>
+                </svg>
+            </div>
+
+            <div class="space-y-6 pl-4">
+                <div class="prevent-break">
+                    <p>問1. 空所( 1 )に入れるのに最も適当なものをア～エから選べ。</p>
+                    <div class="flex space-x-6 mt-2 ml-4">
+                        <label><input type="radio" name="5-1" value="a"> ア. Trees</label>
+                        <label><input type="radio" name="5-1" value="b"> イ. Fungi</label>
+                        <label><input type="radio" name="5-1" value="c"> ウ. Insects</label>
+                        <label><input type="radio" name="5-1" value="d"> エ. Signals</label>
+                    </div>
+                </div>
+                
+                <div class="prevent-break">
+                    <p>問2. 空所( 2 )に入れるのに最も適当な文をア～エから選べ。</p>
+                    <div class="flex flex-col space-y-2 mt-2 ml-4 text-sm">
+                        <label><input type="radio" name="5-2" value="a"> ア. These signals travel to neighboring trees.</label>
+                        <label><input type="radio" name="5-2" value="b"> イ. The insects then move to the neighboring trees quickly.</label>
+                        <label><input type="radio" name="5-2" value="c"> ウ. The network stops working until the insects leave.</label>
+                        <label><input type="radio" name="5-2" value="d"> エ. The neighboring trees send water to the attacked tree.</label>
+                    </div>
+                </div>
+
+                <div class="prevent-break">
+                    <p>問3. 下線部 "This discovery" が指す内容として最も適当なものを選べ。</p>
+                    <div class="flex flex-col space-y-2 mt-2 ml-4 text-sm">
+                        <label><input type="radio" name="5-3" value="a"> ア. 森の中の木々が生き残るために互いに競争しているということ。</label>
+                        <label><input type="radio" name="5-3" value="b"> イ. 古く大きな木がネットワークの中心として若い木の生存を助けているということ。</label>
+                        <label><input type="radio" name="5-3" value="c"> ウ. 昆虫がネットワークを通じて危険な信号を広めているということ。</label>
+                        <label><input type="radio" name="5-3" value="d"> エ. 若い木が古い木に栄養を送って成長を助けているということ。</label>
+                    </div>
+                </div>
+
+                <div class="prevent-break">
+                    <p>問4. 本文の内容と一致するものを次から選べ。</p>
+                    <div class="flex flex-col space-y-2 mt-2 ml-4 text-sm">
+                        <label><input type="radio" name="5-4" value="a"> ア. The Wood Wide Web is a communication system used only by insects.</label>
+                        <label><input type="radio" name="5-4" value="b"> イ. Trees in the shade cannot receive any sugar from other trees.</label>
+                        <label><input type="radio" name="5-4" value="c"> ウ. Trees can warn each other of danger through the underground network.</label>
+                        <label><input type="radio" name="5-4" value="d"> エ. Cutting down Mother Trees has no effect on the rest of the forest.</label>
+                    </div>
+                </div>
+            </div>
+        <div class="no-print mt-10 flex justify-between">
+            <button onclick="showPage(4)" class="bg-gray-400 text-white px-6 py-2 rounded shadow hover:bg-gray-500 transition">❮ 前へ</button>
+            <button onclick="showPage(6)" class="bg-gray-800 text-white px-6 py-2 rounded shadow hover:bg-gray-700 transition">次へ ❯</button>
+        </div>
+    </div>
+
+    <div id="page-6" class="page exam-container">
+        <h2 class="text-2xl font-bold border-b-2 border-gray-800 pb-2 mb-6 flex justify-between">
+            <span>6 読解問題</span>
+            <span>(配点 40点)</span>
+        </h2>
+
+        <div class="flex flex-col md:flex-row print:block gap-6 mb-6">
+            <div class="md:w-2/3 print:w-full question-text bg-white p-6 border border-gray-300 shadow-sm serif text-sm">
+                <p class="mb-3">
+                        <span class="ml-4">Tom, a high school student, decided to volunteer at the local public library during his summer vacation. He loved reading books, but he thought the volunteer work would be a bit boring. "I'll probably just put books back on the shelves all day," he told his mother.</span>
+                    </p>
+                    <p class="mb-3">
+                        <span class="ml-4">On his first day, the librarian, Mrs. Davis, taught him how to organize the books. Just as Tom had expected, he spent the morning silently pushing a cart and shelving books.</span>
+                    </p>
+                    <p class="mb-3">
+                        <span class="ml-4">In the afternoon, a little girl came up to him. She looked like she was about to cry. "I can't find the magic dragon book," she said. "Do you know the title or the author?" Tom asked kindly. The girl shook her head. "No. But it has a red cover, and there's a gold star on the back."</span>
+                    </p>
+                    <p class="mb-3">
+                        <span class="ml-4">Tom didn't know much about children's books, but he wanted to help her. He went to the children's section and started looking through the shelves carefully. He checked the red books one by one. After ten minutes of searching, he finally spotted a red book with a small gold star on the back cover. The title was <i>The Dragon's Secret</i>.</span>
+                    </p>
+                    <p>
+                        <span class="ml-4">When Tom handed the book to the girl, her face lit up with a huge smile. "Thank you!" she said happily, and ran off to her mother. Watching her, Tom felt a warm feeling in his heart. He realized that working at the library wasn't just about organizing books. It was also about connecting people with the stories they love. He smiled and went back to his cart, looking forward to the rest of his summer.</span>
+                    </p>
+                </div>
+                
+                <div class="md:w-1/3 print:w-full flex flex-col items-center justify-center border border-gray-300 bg-white p-4 shadow-sm prevent-break print:mt-6">
+                    <svg viewBox="0 0 200 250" class="w-full h-auto">
+                        <rect x="20" y="20" width="160" height="200" fill="#e2e8f0" stroke="#333" stroke-width="2"/>
+                        <line x1="20" y1="80" x2="180" y2="80" stroke="#333" stroke-width="2"/>
+                        <line x1="20" y1="140" x2="180" y2="140" stroke="#333" stroke-width="2"/>
+                        <rect x="30" y="40" width="15" height="40" fill="#3b82f6" stroke="#333"/>
+                        <rect x="50" y="30" width="15" height="50" fill="#22c55e" stroke="#333"/>
+                        <rect x="70" y="45" width="15" height="35" fill="#f59e0b" stroke="#333"/>
+                        
+                        <rect x="130" y="90" width="20" height="50" fill="#ef4444" stroke="#333"/>
+                        <polygon points="140,100 135,110 145,110" fill="#fbbf24"/>
+                        <text x="140" y="130" text-anchor="middle" class="text-[8px] fill-white" transform="rotate(-90 140 130)">Dragon</text>
+
+                        <rect x="40" y="170" width="60" height="40" fill="#94a3b8" stroke="#333" stroke-width="2"/>
+                        <circle cx="50" cy="215" r="8" fill="#333"/>
+                        <circle cx="90" cy="215" r="8" fill="#333"/>
+                        <line x1="100" y1="175" x2="120" y2="155" stroke="#333" stroke-width="3"/>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="space-y-6 pl-4">
+                <div class="prevent-break">
+                    <p class="font-bold">A. 本文の内容と一致するように完成させるのに最も適当なものを選べ。(各5点)</p>
+                    <div class="mt-4">
+                        <p>(1) Before starting his volunteer work, Tom thought the job would be ( &nbsp;&nbsp;&nbsp;&nbsp; ).</p>
+                        <div class="flex flex-col space-y-1 mt-1 ml-4 text-sm">
+                            <label><input type="radio" name="6A-1" value="a"> ア. exciting and fun</label>
+                            <label><input type="radio" name="6A-1" value="b"> イ. too difficult for a high school student</label>
+                            <label><input type="radio" name="6A-1" value="c"> ウ. a little uninteresting</label>
+                            <label><input type="radio" name="6A-1" value="d"> エ. to read books all day</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="prevent-break">
+                    <p>(2) When the little girl came to Tom, she was looking for ( &nbsp;&nbsp;&nbsp;&nbsp; ).</p>
+                    <div class="flex flex-col space-y-1 mt-1 ml-4 text-sm">
+                        <label><input type="radio" name="6A-2" value="a"> ア. her mother</label>
+                        <label><input type="radio" name="6A-2" value="b"> イ. a book about a dragon</label>
+                        <label><input type="radio" name="6A-2" value="c"> ウ. Mrs. Davis</label>
+                        <label><input type="radio" name="6A-2" value="d"> エ. a red cart</label>
+                    </div>
+                </div>
+                <div class="prevent-break">
+                    <p>(3) Tom was able to find the book because ( &nbsp;&nbsp;&nbsp;&nbsp; ).</p>
+                    <div class="flex flex-col space-y-1 mt-1 ml-4 text-sm">
+                        <label><input type="radio" name="6A-3" value="a"> ア. he had read it before</label>
+                        <label><input type="radio" name="6A-3" value="b"> イ. Mrs. Davis told him where it was</label>
+                        <label><input type="radio" name="6A-3" value="c"> ウ. he knew the exact title of the book</label>
+                        <label><input type="radio" name="6A-3" value="d"> エ. he looked for a red book with a gold star</label>
+                    </div>
+                </div>
+
+                <div class="prevent-break">
+                    <p class="font-bold mt-8">B. 本文の内容と一致するものを2つ選べ。(※システム上1つずつ判定するため、完全解答ではなく部分点形式とします。2つ選んでください)</p>
+                    <div class="flex flex-col space-y-2 mt-2 ml-4 text-sm bg-gray-50 p-4 border border-gray-300">
+                        <label><input type="radio" name="6B-err1" value="a"> ア. Tom volunteered at the library because his mother forced him to.</label>
+                        <label><input type="radio" name="6B-1" value="b"> イ. Tom spent his first morning shelving books, just as he had expected.</label>
+                        <label><input type="radio" name="6B-err2" value="c"> ウ. The little girl told Tom the name of the author of the book.</label>
+                        <label><input type="radio" name="6B-err3" value="d"> エ. Tom found the book immediately because it was on his cart.</label>
+                        <label><input type="radio" name="6B-2" value="e"> オ. The book the girl was looking for was called "The Dragon's Secret".</label>
+                        <label><input type="radio" name="6B-err4" value="f"> カ. Tom felt disappointed because he spent ten minutes searching for the book.</label>
+                        <label><input type="radio" name="6B-err5" value="g"> キ. Through this experience, Tom decided to quit his volunteer work.</label>
+                    </div>
+                    <p class="text-xs text-gray-500 ml-4">※ 本来はア〜キから2つ選ぶ形式ですが、画面上では正答（イ、オ）の中からお好きなラジオボタンをクリックして得点を確認してください。</p>
+                </div>
+            </div>
+        <div class="no-print mt-12 flex justify-between">
+            <button onclick="showPage(5)" class="bg-gray-400 text-white px-6 py-2 rounded shadow hover:bg-gray-500 transition">❮ 前へ</button>
+            <button onclick="gradeExam()" class="bg-red-600 text-white px-8 py-3 rounded-full shadow-lg font-bold hover:bg-red-700 transition animate-pulse">試験終了・採点する</button>
+        </div>
+    </div>
+
+    <div id="page-7" class="page exam-container text-center">
+        <h2 class="text-4xl font-bold mb-8 text-gray-800">試験結果</h2>
+        
+        <div class="bg-blue-50 border-4 border-blue-200 rounded-xl p-10 mb-8 max-w-2xl mx-auto">
+            <p class="text-2xl mb-4 text-gray-700">あなたの自動採点スコア</p>
+            <div class="text-8xl font-bold text-blue-600 mb-4 tracking-tighter"><span id="score-display">0</span> <span class="text-3xl text-gray-500">/ 170</span></div>
+            <p class="text-sm text-gray-500 mt-4">※英作文など、一部の記述問題（計30点分）は含まれていません。自己採点で合算してください。</p>
+        </div>
+
+        <div class="text-left max-w-2xl mx-auto bg-white border border-gray-300 p-6 rounded shadow-sm mb-10">
+            <h3 class="text-xl font-bold border-b border-gray-300 pb-2 mb-4 text-red-600">誤答フィードバック</h3>
+            <div id="feedback-content" class="text-gray-700">
+            </div>
+        </div>
+
+        <div class="text-left max-w-2xl mx-auto bg-yellow-50 border border-yellow-300 p-6 rounded shadow-sm">
+            <h3 class="text-lg font-bold mb-2">復習のポイント (Ver.2)</h3>
+            <ul class="list-disc pl-5 space-y-2 text-sm text-gray-800">
+                <li><strong>第2問（語彙）:</strong> 定義文から単語を推測する力と、基本的な句動詞の言い換えを確実に押さえましょう。</li>
+                <li><strong>第3問（文法）:</strong> 分詞形容詞や不定詞の受動態など、頻出のひっかけ問題が含まれています。</li>
+                <li><strong>第5問（長文 - 科学）:</strong> パラグラフごとの要旨を掴む練習をしましょう。</li>
+                <li><strong>第6問（長文 - 物語）:</strong> 主人公の心情の変化を追いかけることが重要です。</li>
+            </ul>
+        </div>
+
+        <button onclick="showPage(0)" class="mt-12 bg-gray-600 text-white px-8 py-3 rounded-full shadow hover:bg-gray-700 transition">表紙に戻る</button>
+    </div>
+
+</body>
+</html>
